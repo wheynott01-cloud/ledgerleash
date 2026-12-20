@@ -1,0 +1,18 @@
+{
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  },
+  "description": "Pay-per-call API tollgate for AI agents on Stellar, with a spending leash. x402 gives agents wallets; LedgerLeash gives owners a leash.",
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "name": "ledgerleash",
+  "scripts": {
+    "demo": "node src/demo.js",
+    "start": "node src/start.js",
+    "test": "node --test"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
