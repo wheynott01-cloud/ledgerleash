@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LedgerLeash — agent payments, on a leash</title>
+<style>
+  :root{
+    --bg:#070a12; --panel:#0d1220; --panel2:#111830; --line:#1e2745;
+    --ink:#e8ecf8; --muted:#8b96b8; --faint:#5b6690;
+    --violet:#7c6cff; --cyan:#2dd4ee; --green:#34d399; --amber:#fbbf24; --red:#fb7185;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0}
+  body{background:
+      radial-gradient(900px 480px at 85% -10%, rgba(124,108,255,.20), transparent 60%),
+      radial-gradient(700px 420px at -10% 0%, rgba(45,212,238,.12), transparent 55%),
+      var(--bg);
+    color:var(--ink);font-family:var(--sans);min-height:100vh;padding:36px 28px 56px}
+  .wrap{max-width:1120px;margin:0 auto}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:8px}
+  .brand{display:flex;align-items:center;gap:16px}
+  .mark{width:52px;height:52px;border-radius:15px;flex:none;display:grid;place-items:center;
+    background:linear-gradient(140deg,var(--violet),var(--cyan));box-shadow:0 10px 30px rgba(124,108,255,.35)}
+  .mark svg{width:30px;height:30px}
+  h1{font-size:32px;letter-spacing:-.02em;line-height:1.05}
+  h1 .thin{background:linear-gradient(90deg,var(--violet),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{color:var(--muted);font-size:14.5px;margin-top:5px}
+  .tag b{color:var(--ink);font-weight:600}
+  .net{font-family:var(--mono);font-size:12px;color:var(--green);border:1px solid rgba(52,211,153,.35);
+    background:rgba(52,211,153,.08);padding:7px 12px;border-radius:999px;white-space:nowrap}
+  .net i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);margin-right:7px;
+    box-shadow:0 0 8px var(--green);animation:pulse 2s infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  .kill{display:none;margin:18px 0 0;padding:13px 18px;border-radius:13px;font-size:14px;font-weight:600;
+    color:#ffd9de;background:rgba(251,113,133,.12);border:1px solid rgba(251,113,133,.45)}
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:18px;margin-top:24px}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
+    border-radius:18px;padding:22px;box-shadow:0 18px 44px rgba(0,0,0,.35)}
+  .card h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:16px;font-weight:700}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:24px}
+  @media(max-width:860px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat .n{font-size:30px;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .stat .n small{font-size:14px;color:var(--muted);font-weight:600}
+  .stat .l{font-size:12px;color:var(--muted);margin-top:3px;letter-spacing:.04em}
+  .green{color:var(--green)} .amber{color:var(--amber)} .red{color:var(--red)} .cyan{color:var(--cyan)}
+  .bar{height:12px;border-radius:999px;background:#182040;overflow:hidden;margin:10px 0 8px;border:1px solid var(--line)}
+  .bar i{display:block;height:100%;border-radius:999px;transition:width .7s cubic-bezier(.2,.8,.2,1);
+    background:linear-gradient(90deg,var(--cyan),var(--violet) 65%,var(--amber))}
+  .barlabels{display:flex;justify-content:space-between;font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .rule{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px dashed var(--line);font-size:13.5px}
+  .rule:last-child{border-bottom:0}
+  .rule span{color:var(--muted)} .rule b{font-family:var(--mono);font-size:13px;text-align:right;font-weight:600}
+  .mono{font-family:var(--mono)}
+  a{color:var(--cyan);text-decoration:none} a:hover{text-decoration:underline}
+  .ev{display:flex;gap:14px;padding:14px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+  .ev:last-child{border-bottom:0}
+  .dot{width:34px;height:34px;border-radius:11px;flex:none;display:grid;place-items:center;font-size:15px;font-weight:800}
+  .dot.payment{background:rgba(52,211,153,.13);color:var(--green);border:1px solid rgba(52,211,153,.35)}
+  .dot.refusal{background:rgba(251,191,36,.12);color:var(--amber);border:1px solid rgba(251,191,36,.38)}
+  .dot.replay_rejected,.dot.payment_rejected{background:rgba(251,113,133,.12);color:var(--red);border:1px solid rgba(251,113,133,.38)}
+  .ev .main{flex:1;min-width:0}
+  .ev .t{font-size:14px;font-weight:650}
+  .ev .t .amt{font-family:var(--mono);font-size:13px}
+  .ev .d{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.5;overflow-wrap:anywhere}
+  .ev .when{font-family:var(--mono);font-size:11px;color:var(--faint);white-space:nowrap;padding-top:3px}
+  .pill{display:inline-block;font-family:var(--mono);font-size:10.5px;padding:2px 8px;border-radius:999px;
+    border:1px solid var(--line);color:var(--muted);margin-left:6px;vertical-align:1px}
+  .price{display:flex;justify-content:space-between;gap:14px;padding:11px 0;border-bottom:1px dashed var(--line)}
+  .price:last-child{border-bottom:0}
+  .price .r{font-family:var(--mono);font-size:12.5px;color:var(--ink)}
+  .price .desc{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.45}
+  .price .p{font-family:var(--mono);font-size:13px;color:var(--cyan);white-space:nowrap;font-weight:700}
+  .empty{color:var(--muted);font-size:13.5px;line-height:1.6;padding:8px 0}
+  .empty code{font-family:var(--mono);background:#182040;padding:2px 7px;border-radius:6px;color:var(--cyan)}
+  footer{margin-top:26px;color:var(--faint);font-size:12px;line-height:1.7}
+  footer .mono{font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round">
+        <circle cx="7" cy="17" r="3.4"/><path d="M9.4 14.6 C13 11 12 7.5 15.5 5.5"/><circle cx="18" cy="4.6" r="2.2"/>
+      </svg></div>
+      <div>
+        <h1>Ledger<span class="thin">Leash</span></h1>
+        <div class="tag">x402 gives agents wallets. <b>LedgerLeash gives owners a leash.</b></div>
+      </div>
+    </div>
+    <div class="net"><i></i>STELLAR TESTNET · LIVE</div>
+  </header>
+
+  <div class="kill" id="kill">⛔ Kill switch is ON — the agent cannot spend anything until the owner removes <span class="mono">.ledgerleash/KILL</span></div>
+
+  <div class="stats">
+    <div class="card stat"><div class="n green" id="s-paid">—</div><div class="l">PAID CALLS VERIFIED ON-CHAIN</div></div>
+    <div class="card stat"><div class="n amber" id="s-refused">—</div><div class="l">LEASH REFUSALS (NO TX SENT)</div></div>
+    <div class="card stat"><div class="n red" id="s-replay">—</div><div class="l">REPLAYS REJECTED</div></div>
+    <div class="card stat"><div class="n" id="s-spent">—</div><div class="l">SPENT IN ROLLING 24H</div></div>
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Activity — only events that actually happened</h2>
+      <div id="events"><div class="empty">Loading…</div></div>
+    </section>
+    <div style="display:flex;flex-direction:column;gap:18px">
+      <section class="card">
+        <h2>The leash</h2>
+        <div id="leash"><div class="empty">No agent policy yet — run <code>npm run demo</code></div></div>
+      </section>
+      <section class="card">
+        <h2>Tollgate price list · HTTP 402</h2>
+        <div id="prices"></div>
+      </section>
+    </div>
+  </div>
+
+  <footer id="foot"></footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const short = k => k && k.length > 14 ? k.slice(0,6)+'…'+k.slice(-4) : (k||'');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const time = ts => new Date(ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const TITLES = {
+  payment: e => ['✓','Paid call served'],
+  refusal: e => ['⊘','Leash refused — nothing was signed'],
+  replay_rejected: e => ['↩','Replay rejected'],
+  payment_rejected: e => ['✕','Invalid payment rejected'],
+};
+
+async function refresh(){
+  let s;
+  try { s = await (await fetch('/api/status')).json(); } catch { return; }
+  const evs = [...s.events].reverse();
+  const count = t => s.events.filter(e => e.type === t).length;
+  $('s-paid').textContent = count('payment');
+  $('s-refused').textContent = count('refusal');
+  $('s-replay').textContent = count('replay_rejected');
+  $('s-spent').innerHTML = esc(s.spent24hXlm) + ' <small>XLM</small>';
+  $('kill').style.display = s.killSwitchOn ? 'block' : 'none';
+
+  $('events').innerHTML = evs.length ? evs.map(e => {
+    const [icon, title] = (TITLES[e.type] || (() => ['•', e.type]))(e);
+    const tx = e.txHash
+      ? `tx <a target="_blank" rel="noopener" href="https://stellar.expert/explorer/testnet/tx/${esc(e.txHash)}">${esc(e.txHash.slice(0,12))}…${esc(e.txHash.slice(-6))}</a>${e.ledger ? ' · ledger ' + esc(e.ledger) : ''} · verify on stellar.expert ↗`
+      : esc(e.detail || e.reason || '');
+    return `<div class="ev">
+      <div class="dot ${esc(e.type)}">${icon}</div>
+      <div class="main">
+        <div class="t">${title} <span class="amt">${esc(e.amountXlm ?? '')} XLM</span>${e.reason && e.reason.length<=32 && e.type!=='payment' ? `<span class="pill">${esc(e.reason)}</span>` : ''}</div>
+        <div class="d"><span class="mono">${esc(e.endpoint || '')}</span><br>${tx}${e.type==='replay_rejected' ? '<br>' + esc(e.detail || e.reason) : ''}</div>
+      </div>
+      <div class="when">${time(e.ts)}</div>
+    </div>`;
+  }).join('') : '<div class="empty">Nothing yet. Run <code>npm run demo</code> and watch an agent buy data — and get stopped.</div>';
+
+  if (s.leash) {
+    const spent = Number(s.spent24hXlm), budget = Number(s.leash.dailyBudgetXlm);
+    const pct = budget ? Math.min(100, spent / budget * 100) : 0;
+    $('leash').innerHTML = `
+      <div class="barlabels"><span>24h budget used</span><span>${esc(s.spent24hXlm)} / ${esc(s.leash.dailyBudgetXlm)} XLM</span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="barlabels"><span>${pct.toFixed(0)}% of allowance</span><span>${(budget-spent).toFixed(2)} XLM left</span></div>
+      <div style="height:10px"></div>
+      <div class="rule"><span>Per-call cap</span><b>${esc(s.leash.perCallCapXlm)} XLM</b></div>
+      <div class="rule"><span>Rolling 24h budget</span><b>${esc(s.leash.dailyBudgetXlm)} XLM</b></div>
+      <div class="rule"><span>Allowlisted merchants</span><b>${s.leash.allowlist.map(a=>esc(short(a))).join(', ')}</b></div>
+      <div class="rule"><span>Kill switch</span><b class="${s.killSwitchOn?'red':'green'}">${s.killSwitchOn?'ON — FROZEN':'armed, off'}</b></div>
+      <div class="rule"><span>Agent wallet</span><b><a target="_blank" rel="noopener" href="https://stellar.expert/explorer/testnet/account/${esc(s.leash.agent)}">${esc(short(s.leash.agent))} ↗</a></b></div>`;
+  }
+
+  $('prices').innerHTML = s.prices.map(p => `
+    <div class="price"><div><div class="r">${esc(p.route)}</div><div class="desc">${esc(p.description)}</div></div>
+    <div class="p">${esc(p.priceXlm)} XLM</div></div>`).join('');
+
+  $('foot').innerHTML = `Merchant <span class="mono">${esc(s.merchant)}</span> · testnet only, no real money · ` +
+    `every payment above was verified against Horizon (amount, destination, memo, single-use nonce) before data was served. ` +
+    `Refusals happen before signing — there is no transaction to link, and that is the point.`;
+}
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>
